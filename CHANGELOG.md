@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+
+- README: the Composer install now adds this repository as a `vcs` repository with `no-api`, because the package is not on Packagist yet, and says where Composer puts a `wordpress-plugin` package without `composer/installers` (#7).
+
 ## [0.1.0] - 2026-11-19
 
 ### Added

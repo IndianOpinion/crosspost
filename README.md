@@ -19,13 +19,16 @@ This project came out of the work on indianopinion.org and is written from scrat
 
 ## Install
 
-With Composer (from the repository, until it is on Packagist):
+With Composer: the package is not on Packagist yet (the listing is pending), so add this repository first, then require it:
 
 ```sh
+composer config repositories.crosspost '{"type": "vcs", "url": "https://github.com/IndianOpinion/crosspost", "no-api": true}'
 composer require indianopinion/crosspost
 ```
 
-Composer installs it as a `wordpress-plugin`; activate it in Plugins.
+`"no-api": true` makes Composer read the repository with `git` instead of the GitHub API, so it works without a GitHub token after the API's anonymous limit (60 requests an hour) is used up. The download itself can still go through the API; if GitHub refuses it, Composer falls back to a clone, and `composer require --prefer-source indianopinion/crosspost` skips the API altogether. The plugin has no Composer dependencies, so nothing else needs a repository entry. Once the package is on Packagist, the `composer config` line can go.
+
+The package type is `wordpress-plugin`. With [`composer/installers`](https://github.com/composer/installers) and an `installer-paths` entry it lands in `wp-content/plugins/crosspost`; without them it stays in `vendor/indianopinion/crosspost`, so move or symlink it there. Then activate it in Plugins.
 
 Without Composer: download a release, unzip it to `wp-content/plugins/crosspost`, activate. The plugin loads its own autoloader (`src/autoload.php`) when there is no `vendor/` directory. Nothing is needed at runtime from Composer.
 
