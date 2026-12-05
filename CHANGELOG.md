@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Fixed
+
+- X weighted count: links are now found as X finds them. A bare domain on a known top-level domain (`example.com`, `t.co/abc`) counts 23 instead of its length, and a link path stops at the first character X does not accept, so `https://example.com/日本` counts 27 instead of 23. Both were undercounts, so X could refuse a post the plugin said fitted. An `http` or `https` link on a top-level domain X does not know counts as written, and never less than 23.
+
 ## [0.1.0] - 2026-11-19
 
 ### Added

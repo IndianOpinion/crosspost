@@ -121,7 +121,7 @@ See `examples/filters.php`.
 - X posts are text only and an uncertain X post needs a person (it uses the create-post endpoint only).
 - Threads takes no language tag; Threads images need a public HTTPS URL, otherwise the post goes out as text only.
 - Bluesky uses app passwords only, not the protocol's OAuth flow.
-- Only `http` and `https` links are recognised for counting; bare domains count as text.
+- For Mastodon only `http` and `https` links are recognised for counting; bare domains count as text. For X, links are found as X finds them: a bare domain on a known top-level domain (`example.com`) counts 23 too.
 - The plugin never edits, deletes or hides a remote post. Unpublishing a local post does nothing remotely.
 
 ## FAQ
