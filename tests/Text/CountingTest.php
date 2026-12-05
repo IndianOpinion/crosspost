@@ -38,7 +38,56 @@ final class CountingTest extends TestCase
             'family sequence counts 2' => ['👨‍👩‍👧', 2],
             'mixed' => ['日本 news https://x.example 👍', 4 + 6 + 23 + 1 + 2],
             'smart quotes are light' => ["\u{201C}quoted\u{201D}", 8],
+            // Cases from the twitter-text conformance suite (validate.yml,
+            // WeightedTweetsWithDiscountedEmojiCounterTest).
+            'conformance: leading latin character' => ["1\u{20E3}", 2],
+            'conformance: mixed' => ["H\u{1F431}\u{263A}\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}\u{200D}\u{1F466}", 7],
+            'conformance: emoji in the BMP' => ["\u{1F637}\u{1F47E}\u{1F621}\u{1F525}\u{1F4A9}", 10],
+            'conformance: skin tone and ZWJ' => ["\u{1F64B}\u{1F3FD}\u{1F468}\u{200D}\u{1F3A4}", 4],
+            'conformance: Unicode 10 emoji' => ["Unicode 10.0 emoji: \u{1F92A}; \u{1F9D5}; \u{1F9D5}\u{1F3FE}; \u{1F3F4}\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}", 34],
+            'conformance: Unicode 9 emoji' => ["Unicode 9.0 emoji: \u{1F920}; \u{1F483}; \u{1F483}\u{1F3FE}", 29],
+        ] + self::sequenceFixtures();
+    }
+
+    /**
+     * Keycap and presentation-selector (U+FE0F) sequences, each one grapheme
+     * or a few separated by text. Expected values match the twitter-text
+     * reference implementation.
+     *
+     * @return array<string, array{0: string, 1: int}>
+     */
+    public static function sequenceFixtures(): array
+    {
+        return [
+            'keycap digit counts 2' => ["1\u{FE0F}\u{20E3}", 2],
+            'keycap hash counts 2' => ["#\u{FE0F}\u{20E3}", 2],
+            'keycap asterisk counts 2' => ["*\u{FE0F}\u{20E3}", 2],
+            'keycap without selector counts 2' => ["1\u{20E3}", 2],
+            'keycap list' => ["1\u{FE0F}\u{20E3} 2\u{FE0F}\u{20E3} 3\u{FE0F}\u{20E3}", 8],
+            'copyright emoji counts 2' => ["\u{00A9}\u{FE0F}", 2],
+            'registered emoji counts 2' => ["\u{00AE}\u{FE0F}", 2],
+            'trade mark emoji counts 2' => ["\u{2122}\u{FE0F}", 2],
+            'double exclamation emoji counts 2' => ["\u{203C}\u{FE0F}", 2],
+            'bare copyright is text, counts 1' => ["\u{00A9}", 1],
+            'digit with selector but no keycap is not emoji' => ["1\u{FE0F}", 3],
+            'text presentation selector is not emoji' => ["\u{2764}\u{FE0E}", 4],
+            'combining accent after emoji counts on its own' => ["\u{1F44D}\u{0301}", 3],
+            'flag in a ZWJ sequence with selector counts 2' => ["\u{1F3F3}\u{FE0F}\u{200D}\u{1F308}", 2],
+            'numbered list post' => ["Top 3: 1\u{FE0F}\u{20E3} Delhi 2\u{FE0F}\u{20E3} Mumbai 3\u{FE0F}\u{20E3} Pune", 33],
         ];
+    }
+
+    #[DataProvider('sequenceFixtures')]
+    public function testXWeightedCountWithoutIntl(string $text, int $expected): void
+    {
+        Graphemes::forceFallback(true);
+        self::assertSame($expected, XWeightedCount::count($text));
+    }
+
+    public function testXAdapterFitsOneHundredAndFortyKeycaps(): void
+    {
+        $x = new XAdapter($this->app->http, $this->clock, $this->clock);
+        self::assertSame(280, $x->count(str_repeat("1\u{FE0F}\u{20E3}", 140)));
     }
 
     #[DataProvider('xFixtures')]
