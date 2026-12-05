@@ -9,7 +9,11 @@ namespace IndianOpinion\Crosspost\Text;
  * (configuration version 3):
  *
  * - the text is normalised to NFC;
- * - every link counts as 23, whatever its length;
+ * - every link X detects counts as 23, whatever its length (see XUrls:
+ *   bare domains such as `example.com` are links, and a path stops at the
+ *   first character outside the allowed set);
+ * - an http or https link X does not detect (an unknown top-level domain)
+ *   counts as written, but never less than 23;
  * - an emoji sequence counts as 2, whatever its length;
  * - every other code point counts 1 inside the light ranges below and 2
  *   outside them;
@@ -42,9 +46,45 @@ final class XWeightedCount
                 $text = $normal;
             }
         }
-        [$rest, $links] = Urls::strip($text);
-        $weight = $links * self::URL_WEIGHT * self::SCALE;
-        foreach (Graphemes::split($rest) as $grapheme) {
+        try {
+            $links = XUrls::find($text);
+        } catch (\RuntimeException $e) {
+            // Only text no person writes (a link path made of thousands of
+            // bracket pairs) exhausts the regular expression engine.
+            // Counting every character then can only overstate the length.
+            return intdiv(self::textWeight($text) + self::SCALE - 1, self::SCALE);
+        }
+        $weight = count($links) * self::URL_WEIGHT * self::SCALE;
+        // A link only Urls finds keeps the old floor of 23, so a short link
+        // on an unknown top-level domain never counts less than before.
+        foreach (Urls::find($text) as $link) {
+            foreach ($links as $known) {
+                if ($link['start'] < $known['end'] && $known['start'] < $link['end']) {
+                    continue 2;
+                }
+            }
+            $links[] = $link;
+            $weight += max(self::URL_WEIGHT * self::SCALE, self::textWeight($link['url']));
+        }
+        usort($links, static fn (array $a, array $b): int => $a['start'] <=> $b['start']);
+        $rest = '';
+        $pos = 0;
+        foreach ($links as $link) {
+            $rest .= substr($text, $pos, $link['start'] - $pos);
+            $pos = $link['end'];
+        }
+        $rest .= substr($text, $pos);
+        $weight += self::textWeight($rest);
+        return intdiv($weight + self::SCALE - 1, self::SCALE);
+    }
+
+    /**
+     * Scaled weight of text that holds no link.
+     */
+    private static function textWeight(string $text): int
+    {
+        $weight = 0;
+        foreach (Graphemes::split($text) as $grapheme) {
             if (self::isEmoji($grapheme)) {
                 $weight += self::EMOJI_WEIGHT;
                 continue;
@@ -53,7 +93,7 @@ final class XWeightedCount
                 $weight += self::weight(mb_ord($char, 'UTF-8'));
             }
         }
-        return intdiv($weight + self::SCALE - 1, self::SCALE);
+        return $weight;
     }
 
     private static function weight(int|false $cp): int

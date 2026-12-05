@@ -29,7 +29,7 @@ final class CountingTest extends TestCase
     {
         return [
             'ascii' => ['Hello world', 11],
-            'link counts 23' => ['Read https://news.example/a/very/long/path/that/goes/on/and/on?x=1', 5 + 23],
+            'link counts 23' => ['Read https://news.example.com/a/very/long/path/that/goes/on/and/on?x=1', 5 + 23],
             'two links' => ['https://a.example https://b.example/path', 23 + 1 + 23],
             'CJK counts 2' => ['日本語', 6],
             'Devanagari counts 1' => ['नमस्ते', 6],
