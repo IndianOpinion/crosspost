@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+
+- README: the Composer install now works while the Packagist listing is pending. It adds the GitHub repository as a `vcs` source with `"no-api": true`, so no GitHub token is needed, and gives the steps that put the plugin in the site's plugins folder rather than `vendor/`: allowing and requiring `composer/installers`, and `installer-paths` when `composer.json` is not in the WordPress root (#7).
+
 ### Fixed
 
 - X weighted count: keycap sequences (`1️⃣`, `#️⃣`, `*️⃣`, and the form without U+FE0F) and text-default emoji followed by U+FE0F (`©️`, `®️`, `™️`, `‼️` and the like) now count 2, as on X, instead of 3 to 6. A grapheme that only starts like an emoji (an emoji followed by a combining accent or U+FE0E) is now counted code point by code point. The class docblock now names the real fixture file (#9).
