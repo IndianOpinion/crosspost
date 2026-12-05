@@ -11,6 +11,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Fixed
 
 - X weighted count: keycap sequences (`1️⃣`, `#️⃣`, `*️⃣`, and the form without U+FE0F) and text-default emoji followed by U+FE0F (`©️`, `®️`, `™️`, `‼️` and the like) now count 2, as on X, instead of 3 to 6. A grapheme that only starts like an emoji (an emoji followed by a combining accent or U+FE0E) is now counted code point by code point. The class docblock now names the real fixture file (#9).
+- Without the intl extension, adjacent emoji are counted one by one again. With PCRE 10.42, `\X` kept them in one cluster, so `😷👾😡` counted 1 grapheme for Bluesky and Mastodon instead of 3, and 2 for X instead of 6. The fallback now splits a cluster before a pictograph that does not follow a zero width joiner.
 
 ## [0.1.0] - 2026-11-19
 
