@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Changed
 
-- README: the Composer install now adds this repository as a `vcs` repository with `no-api`, because the package is not on Packagist yet, and says where Composer puts a `wordpress-plugin` package without `composer/installers` (#7).
+- README: the Composer install now works while the Packagist listing is pending. It adds the GitHub repository as a `vcs` source with `"no-api": true`, so no GitHub token is needed, and gives the steps that put the plugin in the site's plugins folder rather than `vendor/`: allowing and requiring `composer/installers`, and `installer-paths` when `composer.json` is not in the WordPress root (#7).
 
 ## [0.1.0] - 2026-11-19
 
