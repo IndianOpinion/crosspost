@@ -83,6 +83,48 @@ final class CountingTest extends TestCase
         self::assertSame($intl, array_map([Graphemes::class, 'count'], $samples));
     }
 
+    /**
+     * Adjacent emoji next to Latin, Devanagari and CJK text: text, grapheme
+     * clusters (Bluesky), X weighted count. Expected values are ICU's
+     * clusters and the twitter-text 3.1.0 count; the PCRE fallback must give
+     * the same.
+     *
+     * @return array<string, array{0: string, 1: int, 2: int}>
+     */
+    public static function adjacentEmoji(): array
+    {
+        return [
+            'three emoji' => ["\u{1F637}\u{1F47E}\u{1F621}", 3, 6],
+            'five emoji' => ["\u{1F637}\u{1F47E}\u{1F621}\u{1F525}\u{1F4A9}", 5, 10],
+            'emoji with skin tones' => ["\u{1F44D}\u{1F3FD}\u{1F44D}\u{1F3FD}", 2, 4],
+            'emoji with U+FE0F' => ["\u{2764}\u{FE0F}\u{2764}\u{FE0F}", 2, 4],
+            'ZWJ families side by side' => ["\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}", 2, 4],
+            'flag then emoji' => ["\u{1F1EE}\u{1F1F3}\u{1F525}\u{1F525}", 3, 6],
+            'Latin' => ["Rain\u{1F327}\u{FE0F}\u{2614}\u{1F302} today", 13, 16],
+            'Devanagari' => ["\u{0915}\u{094D}\u{0937}\u{0924}\u{094D}\u{0930}\u{093F}\u{092F}\u{1F525}\u{1F525}", 5, 12],
+            'CJK' => ["\u{65E5}\u{672C}\u{1F38C}\u{1F5FE}\u{8A9E}", 5, 10],
+        ];
+    }
+
+    #[DataProvider('adjacentEmoji')]
+    public function testAdjacentEmojiWithIntl(string $text, int $graphemes, int $x): void
+    {
+        if (!Graphemes::usingIntl()) {
+            self::markTestSkipped('The intl extension is not loaded.');
+        }
+        self::assertSame($graphemes, Graphemes::count($text));
+        self::assertSame($x, XWeightedCount::count($text));
+    }
+
+    #[DataProvider('adjacentEmoji')]
+    public function testAdjacentEmojiWithoutIntl(string $text, int $graphemes, int $x): void
+    {
+        Graphemes::forceFallback(true);
+        self::assertFalse(Graphemes::usingIntl());
+        self::assertSame($graphemes, Graphemes::count($text));
+        self::assertSame($x, XWeightedCount::count($text));
+    }
+
     public function testMastodonCountsLinksAs23AndReadsTheInstanceLimit(): void
     {
         $this->http->on('GET', '#social\.example/api/v2/instance$#', FakeHttp::json(200, [
