@@ -19,13 +19,26 @@ This project came out of the work on indianopinion.org and is written from scrat
 
 ## Install
 
-With Composer (from the repository, until it is on Packagist):
+With Composer: the package is not on Packagist yet (the listing is pending), so tell Composer where it lives first. The package type is `wordpress-plugin`, and Composer puts such a package in `vendor/`, where WordPress never loads it, unless the project uses [`composer/installers`](https://github.com/composer/installers). This package does not pull that in, so the project has to. Run these where your `composer.json` is (run `composer init` first if there is none):
 
 ```sh
+composer config repositories.crosspost '{"type": "vcs", "url": "https://github.com/IndianOpinion/crosspost", "no-api": true}'
+composer config allow-plugins.composer/installers true
+composer require composer/installers
 composer require indianopinion/crosspost
 ```
 
-Composer installs it as a `wordpress-plugin`; activate it in Plugins.
+- `allow-plugins`: `composer/installers` is a Composer plugin, and Composer 2.2 and later refuse to run a plugin that `allow-plugins` does not list. Without that line, `composer require composer/installers` stops with "blocked by your allow-plugins config" when it cannot ask (CI, scripts, `--no-interaction`).
+- Where the plugin lands: `composer/installers` puts it in `wp-content/plugins/crosspost/` relative to `composer.json`. That is your site's plugins folder only when `composer.json` sits in the WordPress root (next to `wp-config.php`). If it sits elsewhere, say where the plugins folder is **before** requiring the plugin, with the path relative to `composer.json`, for example for WordPress in `web/`:
+
+  ```sh
+  composer config --json extra.installer-paths '{"web/wp-content/plugins/{$name}/": ["type:wordpress-plugin"]}'
+  ```
+
+  Bedrock and similar projects already set `installer-paths` and allow the plugin, so there only the first and last commands are needed.
+- `"no-api": true` makes Composer read the repository with `git` over HTTPS instead of the GitHub API, so it works without a GitHub token after the API's anonymous limit (60 requests an hour) is used up. The machine running Composer needs `git`. The download itself can still go through the API; if GitHub refuses it, Composer falls back to a clone, and `composer require --prefer-source indianopinion/crosspost` skips the API altogether.
+
+The plugin has no Composer dependencies, so nothing else needs a repository entry, and it loads its own autoloader from its folder. Then activate it in Plugins. Once the package is on Packagist, the `repositories` entry can go.
 
 Without Composer: download a release, unzip it to `wp-content/plugins/crosspost`, activate. The plugin loads its own autoloader (`src/autoload.php`) when there is no `vendor/` directory. Nothing is needed at runtime from Composer.
 
