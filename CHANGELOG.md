@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Fixed
+
+- Without the intl extension, adjacent emoji are counted one by one again. With PCRE 10.42, `\X` kept them in one cluster, so `😷👾😡` counted 1 grapheme for Bluesky and Mastodon instead of 3, and 2 for X instead of 6. The fallback now splits a cluster before a pictograph that does not follow a zero width joiner.
+
 ## [0.1.0] - 2026-11-19
 
 ### Added
