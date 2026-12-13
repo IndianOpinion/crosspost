@@ -182,7 +182,7 @@ final class CountingTest extends TestCase
                 'media_attachments' => ['image_size_limit' => 8388608, 'description_limit' => 1500],
             ],
         ]));
-        $masto = new MastodonAdapter($this->app->http, $this->clock, $this->clock);
+        $masto = new MastodonAdapter($this->app->http, $this->clock, $this->clock, self::publicUrl());
         self::assertSame(500, $masto->limits()->textLimit, 'Default before the instance says otherwise.');
         $creds = new \IndianOpinion\Crosspost\Value\Credentials('mastodon', ['instance' => 'https://social.example', 'access_token' => 'MASTO6secret2token3value']);
         self::assertNull($masto->refresh($creds));

@@ -7,6 +7,7 @@ namespace IndianOpinion\Crosspost;
 use IndianOpinion\Crosspost\Adapter\BlueskyAdapter;
 use IndianOpinion\Crosspost\Exception\ConfigurationException;
 use IndianOpinion\Crosspost\Exception\CredentialsException;
+use IndianOpinion\Crosspost\Media\PublicUrl;
 use IndianOpinion\Crosspost\Value\Account;
 use IndianOpinion\Crosspost\Value\Credentials;
 
@@ -80,6 +81,13 @@ final class CredentialStore
         Network::MASTODON => ['instance', 'access_token'],
     ];
 
+    private PublicUrl $endpoints;
+
+    public function __construct(?PublicUrl $endpoints = null)
+    {
+        $this->endpoints = $endpoints ?? new PublicUrl();
+    }
+
     public function get(string $network): Credentials
     {
         Network::assertValid($network);
@@ -133,6 +141,7 @@ final class CredentialStore
             $changes[$field] = $value;
         }
         self::validate($network, $changes + $current->storable());
+        $this->assertPublicEndpoints($network, $changes);
         $next = $current->with($changes);
         if ($this->fingerprint($next) !== $current->get('verified_fp')) {
             $next = $next->with(['verified_account' => '', 'verified_name' => '', 'verified_at' => 0, 'verified_fp' => '']);
@@ -207,6 +216,29 @@ final class CredentialStore
     public function forget(string $network): void
     {
         delete_option(self::OPTION_PREFIX . $network);
+    }
+
+    /**
+     * Refuse a Mastodon instance or Bluesky service URL being saved that
+     * points at a loopback or private address (see PublicUrl).
+     *
+     * @param array<string, string> $changes
+     */
+    private function assertPublicEndpoints(string $network, array $changes): void
+    {
+        $field = match ($network) {
+            Network::MASTODON => 'instance',
+            Network::BLUESKY => 'service',
+            default => '',
+        };
+        if ($field === '' || ($changes[$field] ?? '') === '') {
+            return;
+        }
+        $problem = $this->endpoints->endpointProblem(rtrim($changes[$field], '/'));
+        if ($problem !== '') {
+            $what = $network === Network::MASTODON ? 'Mastodon instance URL' : 'Bluesky service URL';
+            throw new ConfigurationException(sprintf('The %s is refused: %s. Set CROSSPOST_ALLOW_LOCAL_HOSTS to allow a host on a private network.', $what, $problem));
+        }
     }
 
     /**

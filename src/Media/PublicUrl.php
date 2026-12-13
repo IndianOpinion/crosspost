@@ -79,6 +79,35 @@ final class PublicUrl
         return '';
     }
 
+    /**
+     * Whether an operator allowed API endpoints on loopback or private
+     * addresses (a self-hosted Mastodon instance or PDS on the LAN): the
+     * CROSSPOST_ALLOW_LOCAL_HOSTS constant, or the crosspost_allow_local_hosts
+     * filter. Off by default.
+     */
+    public static function localHostsAllowed(): bool
+    {
+        $allowed = defined('CROSSPOST_ALLOW_LOCAL_HOSTS') && (bool) constant('CROSSPOST_ALLOW_LOCAL_HOSTS');
+        return (bool) apply_filters('crosspost_allow_local_hosts', $allowed);
+    }
+
+    /**
+     * Empty string when an API base URL (Mastodon instance, Bluesky
+     * service) may receive credentials, otherwise the reason. Loopback,
+     * private, link-local and reserved hosts are refused unless
+     * localHostsAllowed().
+     */
+    public function endpointProblem(string $url): string
+    {
+        if (self::localHostsAllowed()) {
+            return '';
+        }
+        $problem = $this->problem($url);
+        // A host that does not resolve right now is a transport problem, not
+        // a configuration one: the request fails and is retried as usual.
+        return $problem === 'host does not resolve' ? '' : $problem;
+    }
+
     public static function isPublic(string $ip): bool
     {
         if (filter_var($ip, FILTER_VALIDATE_IP) === false) {

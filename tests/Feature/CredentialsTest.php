@@ -91,7 +91,7 @@ final class CredentialsTest extends TestCase
             self::assertStringContainsString('app password', $e->getMessage());
         }
 
-        $adapter = new BlueskyAdapter($this->app->http, $this->clock, $this->clock);
+        $adapter = new BlueskyAdapter($this->app->http, $this->clock, $this->clock, self::publicUrl());
         $this->connect(Network::BLUESKY);
         $creds = $this->app->credentials->get('bluesky');
         // Fresh access token: nothing happens.
@@ -119,6 +119,79 @@ final class CredentialsTest extends TestCase
     {
         $this->expectException(ConfigurationException::class);
         $this->app->credentials->replace('mastodon', ['instance' => 'http://social.example', 'access_token' => 'MASTO6secret2token3value']);
+    }
+
+    /**
+     * Issue #21: an instance or service URL on a loopback, private or
+     * link-local address is refused at save and before any request, unless
+     * the operator allows local hosts.
+     *
+     * @return iterable<string, array{0: string, 1: string, 2: string}>
+     */
+    public static function privateEndpoints(): iterable
+    {
+        yield 'mastodon loopback with port' => ['mastodon', 'instance', 'https://127.0.0.1:8940'];
+        yield 'mastodon rfc1918' => ['mastodon', 'instance', 'https://10.1.2.3'];
+        yield 'mastodon name resolving to private' => ['mastodon', 'instance', 'https://social.intranet.example'];
+        yield 'mastodon localhost' => ['mastodon', 'instance', 'https://localhost'];
+        yield 'bluesky ipv6 loopback' => ['bluesky', 'service', 'https://[::1]'];
+        yield 'bluesky link-local' => ['bluesky', 'service', 'https://169.254.169.254'];
+        yield 'bluesky mapped private' => ['bluesky', 'service', 'https://[::ffff:192.168.1.10]'];
+    }
+
+    /**
+     * @dataProvider privateEndpoints
+     */
+    public function testAPrivateEndpointIsRefusedAtSave(string $network, string $field, string $url): void
+    {
+        try {
+            $this->app->credentials->replace($network, [$field => $url]);
+            self::fail('A private endpoint was saved.');
+        } catch (ConfigurationException $e) {
+            self::assertStringContainsString('refused', $e->getMessage());
+        }
+        self::assertFalse(get_option(CredentialStore::OPTION_PREFIX . $network));
+    }
+
+    /**
+     * @dataProvider privateEndpoints
+     */
+    public function testAPrivateEndpointFromStorageOrAConstantGetsNoRequest(string $network, string $field, string $url): void
+    {
+        $values = $network === Network::MASTODON
+            ? ['instance' => $url, 'access_token' => 'MASTO6secret2token3value']
+            : ['service' => $url, 'identifier' => 'news.example', 'app_password' => 'abcd-efgh-ijkl-mnop'];
+        update_option(CredentialStore::OPTION_PREFIX . $network, $values, false);
+        try {
+            $this->app->verify($network);
+            self::fail('A private endpoint was called.');
+        } catch (CredentialsException $e) {
+            self::assertStringContainsString('refused', $e->getMessage());
+        }
+        self::assertSame([], State::$requests);
+    }
+
+    public function testAllowingLocalHostsLetsAPrivateEndpointThrough(): void
+    {
+        add_filter('crosspost_allow_local_hosts', static fn (): bool => true);
+        $this->app->credentials->replace('mastodon', ['instance' => 'https://10.1.2.3', 'access_token' => 'MASTO6secret2token3value']);
+        $this->http->on('GET', '#/api/v2/instance$#', FakeHttp::json(200, []));
+        $this->http->on('GET', '#verify_credentials$#', FakeHttp::json(200, ['id' => '42', 'username' => 'news', 'display_name' => 'News']));
+        $this->app->verify('mastodon');
+        self::assertNotSame([], State::$requests);
+        self::assertFalse(State::$requests[0]['args']['reject_unsafe_urls']);
+    }
+
+    public function testAPublicEndpointIsSavedAndRequestsRefuseUnsafeRedirects(): void
+    {
+        $this->app->credentials->replace('mastodon', ['instance' => 'https://social.example', 'access_token' => 'MASTO6secret2token3value']);
+        $this->http->on('GET', '#/api/v2/instance$#', FakeHttp::json(200, []));
+        $this->http->on('GET', '#verify_credentials$#', FakeHttp::json(200, ['id' => '42', 'username' => 'news', 'display_name' => 'News']));
+        $this->app->verify('mastodon');
+        self::assertNotSame([], State::$requests);
+        foreach (State::$requests as $request) {
+            self::assertTrue($request['args']['reject_unsafe_urls'], $request['url']);
+        }
     }
 
     public function testBlueskyAppPasswordNeverGoesToAPlainHttpService(): void

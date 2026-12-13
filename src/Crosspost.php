@@ -69,7 +69,8 @@ final class Crosspost
         ?callable $schemaCheck = null,
         ?PublicUrl $publicUrl = null,
     ) {
-        $this->credentials = new CredentialStore();
+        $this->publicUrl = $publicUrl ?? new PublicUrl();
+        $this->credentials = new CredentialStore($this->publicUrl);
         $this->review = new Review();
         $this->logger = new Logger($store, $clock, fn (): array => $this->credentials->allSecrets());
         $this->notifier = new Notifier($store, $clock, $this->logger);
@@ -77,7 +78,6 @@ final class Crosspost
         $this->images = new ImagePreparer();
         $this->composer = new PostComposer(new ImageSelector(), $this->images);
         $this->schemaCheck = $schemaCheck !== null ? \Closure::fromCallable($schemaCheck) : static fn (): array => [];
-        $this->publicUrl = $publicUrl ?? new PublicUrl();
     }
 
     public function settings(): Settings
@@ -96,8 +96,8 @@ final class Crosspost
         $defaults = [
             Network::X => new XAdapter($this->http, $this->clock, $this->sleeper),
             Network::THREADS => new ThreadsAdapter($this->http, $this->clock, $this->sleeper, $this->publicUrl),
-            Network::BLUESKY => new BlueskyAdapter($this->http, $this->clock, $this->sleeper),
-            Network::MASTODON => new MastodonAdapter($this->http, $this->clock, $this->sleeper),
+            Network::BLUESKY => new BlueskyAdapter($this->http, $this->clock, $this->sleeper, $this->publicUrl),
+            Network::MASTODON => new MastodonAdapter($this->http, $this->clock, $this->sleeper, $this->publicUrl),
         ];
         $filtered = apply_filters('crosspost_adapters', $defaults);
         $adapters = $defaults;

@@ -362,6 +362,7 @@ final class BlueskyAdapter extends AbstractAdapter
         if (strtolower((string) parse_url($service, PHP_URL_SCHEME)) !== 'https') {
             throw new CredentialsException('The Bluesky service URL must use HTTPS.');
         }
+        $this->assertPublicEndpoint($service, 'Bluesky service URL');
         return $service;
     }
 

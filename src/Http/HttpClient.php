@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace IndianOpinion\Crosspost\Http;
 
 use IndianOpinion\Crosspost\Support\Clock;
+use IndianOpinion\Crosspost\Media\PublicUrl;
 
 /**
  * The only way this plugin talks to a network. Wraps the WordPress HTTP API.
@@ -52,6 +53,9 @@ final class HttpClient
             'headers' => $headers + ['Accept' => 'application/json'],
             'user-agent' => 'crosspost/' . (defined('CROSSPOST_VERSION') ? (string) constant('CROSSPOST_VERSION') : '0') . '; WordPress',
             'sslverify' => true,
+            // WordPress then refuses private and loopback hosts, also on a
+            // redirect, unless the operator allowed local hosts.
+            'reject_unsafe_urls' => !PublicUrl::localHostsAllowed(),
         ];
         if ($body !== null) {
             $args['body'] = $body;
