@@ -56,6 +56,7 @@ final class Plugin
         add_action('init', [self::class, 'registerMeta']);
         add_action('rest_api_init', [Rest::class, 'register']);
         add_action('admin_init', [self::class, 'privacyText']);
+        add_filter('wpmu_drop_tables', [self::class, 'siteTables'], 10, 2);
 
         if (is_admin()) {
             Actions::register();
@@ -83,6 +84,29 @@ final class Plugin
     public static function onDelete(int $postId): void
     {
         self::app()->cancelUnsent($postId, Job::R_POST_GONE);
+    }
+
+    /**
+     * Multisite: when a site is deleted, WordPress drops the tables this
+     * filter returns. Adds this plugin's tables for that site, so they go
+     * with it rather than staying behind (a later uninstall no longer sees
+     * the deleted site).
+     *
+     * @param mixed $tables
+     * @return mixed
+     */
+    public static function siteTables($tables, int $siteId = 0)
+    {
+        global $wpdb;
+        if (!is_array($tables) || $siteId < 1 || !$wpdb instanceof \wpdb) {
+            return $tables;
+        }
+        foreach (Schema::tableNames($wpdb->get_blog_prefix($siteId)) as $table) {
+            if (!in_array($table, $tables, true)) {
+                $tables[] = $table;
+            }
+        }
+        return $tables;
     }
 
     public static function onRun(): void

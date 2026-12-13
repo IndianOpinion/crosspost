@@ -153,6 +153,8 @@ See `examples/filters.php`.
 
 Deleting the plugin from the Plugins screen drops its three tables and deletes its options, transients, post meta and scheduled events. It makes no network call and does not revoke tokens remotely: revoke the app's access in each network's own settings. Deactivating only clears scheduled events.
 
+On multisite, deleting a site also drops that site's three crosspost tables (through the `wpmu_drop_tables` filter), so nothing is left behind for an uninstall that can no longer see the site. This needs the plugin to be loaded when the site is deleted, which is the case when it is network-activated or a must-use plugin. Tables left by sites deleted before this change are not found automatically; drop the `<prefix><site id>_crosspost_*` tables by hand.
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md).
