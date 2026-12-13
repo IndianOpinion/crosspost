@@ -69,7 +69,7 @@ final class MastodonAdapter extends AbstractAdapter
 
     public function verify(Credentials $credentials): Account
     {
-        $instance = self::instance($credentials);
+        $instance = $this->instance($credentials);
         $response = $this->http->request(Network::MASTODON, 'verify', 'GET', $instance . '/api/v1/accounts/verify_credentials', self::bearer($credentials->get('access_token')));
         if (!$response->success()) {
             throw new CredentialsException($this->message($response, $credentials));
@@ -89,7 +89,7 @@ final class MastodonAdapter extends AbstractAdapter
         if ($bytes === false) {
             return MediaRef::failed(Outcome::permanent('image file could not be read'));
         }
-        $instance = self::instance($credentials);
+        $instance = $this->instance($credentials);
         $form = (new Multipart())->file('file', basename($file->path), $file->mimeType, $bytes);
         if ($file->alt !== '') {
             $form->field('description', $file->alt);
@@ -152,7 +152,7 @@ final class MastodonAdapter extends AbstractAdapter
             Network::MASTODON,
             'create',
             'POST',
-            self::instance($credentials) . '/api/v1/statuses',
+            $this->instance($credentials) . '/api/v1/statuses',
             self::bearer($credentials->get('access_token')) + [
                 'Content-Type' => 'application/json',
                 'Idempotency-Key' => $draft->idempotencyKey,
@@ -201,7 +201,7 @@ final class MastodonAdapter extends AbstractAdapter
             Network::MASTODON,
             'list',
             'GET',
-            self::instance($credentials) . '/api/v1/accounts/' . rawurlencode($account) . '/statuses?limit=40&exclude_replies=true&exclude_reblogs=true',
+            $this->instance($credentials) . '/api/v1/accounts/' . rawurlencode($account) . '/statuses?limit=40&exclude_replies=true&exclude_reblogs=true',
             self::bearer($credentials->get('access_token')),
         );
         if (!$response->success()) {
@@ -235,7 +235,7 @@ final class MastodonAdapter extends AbstractAdapter
         if (!$force && get_transient(self::CONFIG_TRANSIENT) !== false) {
             return null;
         }
-        $instance = self::instance($credentials);
+        $instance = $this->instance($credentials);
         $response = $this->http->request(Network::MASTODON, 'config', 'GET', $instance . '/api/v2/instance');
         if (!$response->success()) {
             $response = $this->http->request(Network::MASTODON, 'config', 'GET', $instance . '/api/v1/instance');
@@ -281,12 +281,13 @@ final class MastodonAdapter extends AbstractAdapter
         return self::parseConfig([]);
     }
 
-    private static function instance(Credentials $credentials): string
+    private function instance(Credentials $credentials): string
     {
         $instance = rtrim($credentials->get('instance'), '/');
         if (!str_starts_with($instance, 'https://')) {
             throw new CredentialsException('The Mastodon instance URL must use HTTPS.');
         }
+        $this->assertPublicEndpoint($instance, 'Mastodon instance URL');
         return $instance;
     }
 

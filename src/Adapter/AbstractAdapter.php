@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace IndianOpinion\Crosspost\Adapter;
 
+use IndianOpinion\Crosspost\Exception\CredentialsException;
 use IndianOpinion\Crosspost\Http\HttpClient;
 use IndianOpinion\Crosspost\Http\HttpResponse;
+use IndianOpinion\Crosspost\Media\PublicUrl;
 use IndianOpinion\Crosspost\Network;
 use IndianOpinion\Crosspost\Support\Clock;
 use IndianOpinion\Crosspost\Support\Scrubber;
@@ -20,11 +22,32 @@ use IndianOpinion\Crosspost\Value\Outcome;
  */
 abstract class AbstractAdapter implements Adapter
 {
+    protected PublicUrl $endpoints;
+
+    /** @var array<string, string> URL => problem, checked once per request */
+    private array $endpointProblems = [];
+
     public function __construct(
         protected HttpClient $http,
         protected Clock $clock,
         protected Sleeper $sleeper,
+        ?PublicUrl $endpoints = null,
     ) {
+        $this->endpoints = $endpoints ?? new PublicUrl();
+    }
+
+    /**
+     * Refuse an operator-set API base URL that points at a loopback or
+     * private address, before any credential is sent to it.
+     *
+     * @throws CredentialsException
+     */
+    protected function assertPublicEndpoint(string $url, string $what): void
+    {
+        $problem = $this->endpointProblems[$url] ??= $this->endpoints->endpointProblem($url);
+        if ($problem !== '') {
+            throw new CredentialsException(sprintf('The %s is refused: %s. Set CROSSPOST_ALLOW_LOCAL_HOSTS to allow a host on a private network.', $what, $problem));
+        }
     }
 
     public function label(): string

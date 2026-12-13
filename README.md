@@ -95,6 +95,8 @@ Placeholders: `{title}`, `{excerpt}`, `{url}`, `{site_name}`, `{author}`, `{cate
 
 Credential constants (optional): `CROSSPOST_X_CLIENT_ID`, `CROSSPOST_X_CLIENT_SECRET`, `CROSSPOST_THREADS_APP_ID`, `CROSSPOST_THREADS_APP_SECRET`, `CROSSPOST_BLUESKY_SERVICE`, `CROSSPOST_BLUESKY_IDENTIFIER`, `CROSSPOST_BLUESKY_APP_PASSWORD`, `CROSSPOST_MASTODON_INSTANCE`, `CROSSPOST_MASTODON_TOKEN`. Rotating tokens are always stored in the database, because the plugin must write the new value after a refresh.
 
+The Mastodon instance URL and the Bluesky service URL must be public HTTPS addresses. A host that is, or resolves to, a loopback, private, link-local or reserved address is refused when the credentials are saved and again before any request, and every request refuses such a host on a redirect too (WordPress `reject_unsafe_urls`, which also limits ports to 80, 443 and 8080). An instance or data server on a private network needs `define('CROSSPOST_ALLOW_LOCAL_HOSTS', true);` or the `crosspost_allow_local_hosts` filter.
+
 ### Connecting each network
 
 - **X**: create an app in the X developer portal, OAuth 2.0, type "Web App", redirect URL `https://your-site/wp-admin/admin-post.php?action=crosspost_oauth_callback`. Scopes requested: `tweet.read tweet.write users.read offline.access`. X posts are text only in this version.
@@ -117,7 +119,7 @@ Length is counted by each network's rule: X weighted count (links 23, emoji and 
 
 ## Hooks
 
-Filters: `crosspost_post_types`, `crosspost_should_post`, `crosspost_template`, `crosspost_placeholders`, `crosspost_text`, `crosspost_url`, `crosspost_image`, `crosspost_alt_text`, `crosspost_language`, `crosspost_backoff`, `crosspost_daily_cap`, `crosspost_adapters`, `crosspost_http_args`.
+Filters: `crosspost_post_types`, `crosspost_should_post`, `crosspost_template`, `crosspost_placeholders`, `crosspost_text`, `crosspost_url`, `crosspost_image`, `crosspost_alt_text`, `crosspost_language`, `crosspost_backoff`, `crosspost_daily_cap`, `crosspost_adapters`, `crosspost_http_args`, `crosspost_allow_local_hosts`.
 
 Actions: `crosspost_job_created`, `crosspost_posted`, `crosspost_failed`, `crosspost_uncertain`, `crosspost_network_needs_attention`.
 

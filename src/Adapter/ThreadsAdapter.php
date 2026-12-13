@@ -48,8 +48,8 @@ final class ThreadsAdapter extends AbstractAdapter
 
     public function __construct(HttpClient $http, Clock $clock, Sleeper $sleeper, ?PublicUrl $publicUrl = null)
     {
-        parent::__construct($http, $clock, $sleeper);
         $this->publicUrl = $publicUrl ?? new PublicUrl();
+        parent::__construct($http, $clock, $sleeper, $this->publicUrl);
     }
 
     public function id(): string

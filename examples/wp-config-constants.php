@@ -27,3 +27,7 @@ define('CROSSPOST_BLUESKY_APP_PASSWORD', 'xxxx-xxxx-xxxx-xxxx');
 // Mastodon: instance URL and a token with read:accounts read:statuses write:statuses write:media.
 define('CROSSPOST_MASTODON_INSTANCE', 'https://your-instance.example');
 define('CROSSPOST_MASTODON_TOKEN', 'your-token');
+
+// Only for a Mastodon instance or Bluesky data server on a private network:
+// allow API hosts on loopback and private addresses (refused by default).
+// define('CROSSPOST_ALLOW_LOCAL_HOSTS', true);

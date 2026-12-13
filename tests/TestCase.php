@@ -50,12 +50,21 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
             $this->clock,
             $this->clock,
             fn (): array => $this->missing,
-            new PublicUrl(static fn (string $host): array => str_contains($host, 'intranet') ? ['10.0.0.5'] : ['93.184.216.34']),
+            self::publicUrl(),
         );
         Plugin::setApp($this->app);
         $this->http = new FakeHttp();
         Actions::$terminate = static function (): void {
         };
+    }
+
+    /**
+     * A PublicUrl with a fake resolver: hosts containing "intranet" resolve
+     * to 10.0.0.5, every other name to a public address.
+     */
+    protected static function publicUrl(): PublicUrl
+    {
+        return new PublicUrl(static fn (string $host): array => str_contains($host, 'intranet') ? ['10.0.0.5'] : ['93.184.216.34']);
     }
 
     protected function tearDown(): void
