@@ -135,6 +135,35 @@ final class AdminTest extends TestCase
         self::assertSame([], State::$requests);
     }
 
+    /**
+     * Issue #22: a callback refused for want of the capability still uses
+     * up the state, so it cannot be replayed after the user is promoted
+     * again within the ten minutes.
+     */
+    public function testOAuthStateIsConsumedWhenTheCapabilityCheckFails(): void
+    {
+        update_option(CredentialStore::OPTION_PREFIX . 'x', ['client_id' => 'xclient'], false);
+        OAuth::start('x');
+        parse_str((string) parse_url(State::$redirect, PHP_URL_QUERY), $query);
+        $state = (string) $query['state'];
+        self::assertNotFalse(get_transient('crosspost_oauth_1'));
+
+        State::$caps = [];
+        $_GET = ['state' => $state, 'code' => 'abc'];
+        $this->assertDies(fn () => OAuth::callback(), 'demoted user');
+        self::assertFalse(get_transient('crosspost_oauth_1'));
+
+        State::$caps = ['manage_options' => true];
+        $_GET = ['state' => $state];
+        try {
+            OAuth::callback();
+            self::fail('The state was accepted after re-promotion.');
+        } catch (\WPDieException $e) {
+            self::assertStringContainsString('invalid or expired', $e->getMessage());
+        }
+        self::assertSame([], State::$requests);
+    }
+
     public function testOAuthCallbackWithTheRightStateConnects(): void
     {
         update_option(CredentialStore::OPTION_PREFIX . 'x', ['client_id' => 'xclient'], false);

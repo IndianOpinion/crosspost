@@ -94,12 +94,14 @@ final class OAuth
 
     public static function callback(): void
     {
+        // The state works once: consume it before any check can refuse the
+        // request, so a refused attempt cannot leave it usable later.
+        $stored = get_transient(self::key());
+        delete_transient(self::key());
         if (!current_user_can('manage_options')) {
             wp_die(esc_html__('You are not allowed to do this.', 'crosspost'), '', ['response' => 403]);
         }
         $app = Plugin::app();
-        $stored = get_transient(self::key());
-        delete_transient(self::key());
         $state = isset($_GET['state']) ? sanitize_text_field(wp_unslash((string) $_GET['state'])) : '';
         if (
             !is_array($stored)
