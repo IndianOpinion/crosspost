@@ -195,6 +195,17 @@ final class Schema
         return $found === $table;
     }
 
+    /**
+     * The full names of this plugin's tables for one table prefix, for
+     * example a deleted site's.
+     *
+     * @return list<string>
+     */
+    public static function tableNames(string $prefix): array
+    {
+        return array_map(static fn (string $suffix): string => $prefix . $suffix, array_keys(self::COLUMNS));
+    }
+
     public function drop(): void
     {
         foreach (array_keys(self::COLUMNS) as $suffix) {

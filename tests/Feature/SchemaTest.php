@@ -6,6 +6,7 @@ namespace IndianOpinion\Crosspost\Tests\Feature;
 
 use IndianOpinion\Crosspost\Cli\Command;
 use IndianOpinion\Crosspost\Network;
+use IndianOpinion\Crosspost\Plugin;
 use IndianOpinion\Crosspost\Store\Job;
 use IndianOpinion\Crosspost\Store\Schema;
 use IndianOpinion\Crosspost\Tests\Stubs\State;
@@ -101,6 +102,24 @@ final class SchemaTest extends TestCase
         \WP_CLI::$out = [];
         (new Command($this->app))->status([], []);
         self::assertStringContainsString('crosspost_jobs.first_sent_at', implode("\n", \WP_CLI::$out));
+    }
+
+    /**
+     * Issue #23: deleting a site on a network also drops this plugin's
+     * tables for that site, and only that site.
+     */
+    public function testDeletingASiteDropsItsTables(): void
+    {
+        global $wpdb;
+        $wpdb = new \wpdb();
+        Plugin::boot(dirname(__DIR__, 2) . '/crosspost.php');
+        $core = ['wp_4_posts', 'wp_4_options'];
+        $tables = apply_filters('wpmu_drop_tables', $core, 4);
+        $wpdb = null;
+        self::assertSame(['wp_4_posts', 'wp_4_options', 'wp_4_crosspost_jobs', 'wp_4_crosspost_log', 'wp_4_crosspost_accounts'], $tables);
+        foreach ($tables as $table) {
+            self::assertDoesNotMatchRegularExpression('/^wp_(?!4_)/', $table, 'Only the deleted site\'s tables.');
+        }
     }
 
     public function testUninstallRemovesLocalDataOnlyAndMakesNoRequest(): void

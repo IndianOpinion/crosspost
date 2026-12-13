@@ -164,6 +164,11 @@ class wpdb
         }, str_replace('%%', '%%%%', $query));
     }
 
+    public function get_blog_prefix(?int $blogId = null): string
+    {
+        return $blogId === null || $blogId <= 1 ? $this->prefix : $this->prefix . $blogId . '_';
+    }
+
     public function escape(string $value): string
     {
         return addslashes($value);
