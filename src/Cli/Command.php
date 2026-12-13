@@ -17,6 +17,9 @@ use IndianOpinion\Crosspost\Store\Job;
  */
 final class Command
 {
+    /** Capability a named --user needs for a command that changes state. */
+    public const CAPABILITY = 'manage_options';
+
     private ?Crosspost $app;
 
     public function __construct(?Crosspost $app = null)
@@ -27,6 +30,19 @@ final class Command
     private function app(): Crosspost
     {
         return $this->app ??= Plugin::app();
+    }
+
+    /**
+     * WP-CLI without --user is trusted like the shell it runs in. With
+     * --user, a command that changes state needs the capability the admin
+     * screens ask for, so a named low-privilege user cannot use the CLI to
+     * do what the screens refuse them.
+     */
+    private function requireCapability(): void
+    {
+        if (get_current_user_id() > 0 && !current_user_can(self::CAPABILITY)) {
+            \WP_CLI::error('The user given with --user is not allowed to do this (needs ' . self::CAPABILITY . '). Run it as an administrator, or without --user.');
+        }
     }
 
     /**
@@ -89,6 +105,7 @@ final class Command
      */
     public function run(array $args, array $assoc): void
     {
+        $this->requireCapability();
         $network = isset($assoc['network']) ? $this->network($assoc['network']) : null;
         $limit = isset($assoc['limit']) ? max(1, (int) $assoc['limit']) : null;
         $report = $this->app()->run($network, $limit);
@@ -161,6 +178,7 @@ final class Command
      */
     public function verify(array $args, array $assoc): void
     {
+        $this->requireCapability();
         $network = $this->network($args[0] ?? '');
         try {
             $account = $this->app()->verify($network);
@@ -236,6 +254,7 @@ final class Command
      */
     public function send(array $args, array $assoc): void
     {
+        $this->requireCapability();
         $id = (int) ($args[0] ?? 0);
         $job = $this->app()->store->job($id);
         if ($job === null) {
@@ -269,6 +288,7 @@ final class Command
      */
     public function cancel(array $args, array $assoc): void
     {
+        $this->requireCapability();
         try {
             $this->app()->cancel((int) ($args[0] ?? 0), get_current_user_id());
         } catch (CrosspostException $e) {
@@ -297,6 +317,7 @@ final class Command
      */
     public function killSwitch(array $args, array $assoc): void
     {
+        $this->requireCapability();
         $state = $args[0] ?? '';
         if (!in_array($state, ['on', 'off'], true)) {
             \WP_CLI::error('Use "on" or "off".');
@@ -344,6 +365,9 @@ final class Command
         $network = $this->network($assoc['network'] ?? '');
         $limit = max(1, (int) ($assoc['limit'] ?? 10));
         $apply = isset($assoc['apply']) && !isset($assoc['dry-run']);
+        if ($apply) {
+            $this->requireCapability();
+        }
         $rows = $this->app()->backfill($since, $network, $limit, $apply);
         if ($rows === []) {
             \WP_CLI::line('Nothing to backfill.');

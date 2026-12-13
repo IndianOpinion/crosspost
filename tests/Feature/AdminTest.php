@@ -214,6 +214,61 @@ final class AdminTest extends TestCase
         crosspost_queue($post->ID, 'mastodon');
     }
 
+    /**
+     * Issue #20: with --user naming someone without manage_options, every
+     * command that changes state refuses and changes nothing; without
+     * --user (user id 0) the shell is trusted as before.
+     */
+    public function testCliCommandsThatChangeStateNeedTheCapabilityOfANamedUser(): void
+    {
+        $this->connect(Network::MASTODON, false);
+        $post = $this->post();
+        $this->publish($post);
+        $job = $this->job($post->ID, Network::MASTODON);
+        $cli = new Command($this->app);
+
+        State::$userId = 7;
+        State::$caps = ['read' => true];
+        $calls = [
+            'kill-switch on' => fn () => $cli->killSwitch(['on'], []),
+            'send' => fn () => $cli->send([(string) $job->id], ['yes' => '1']),
+            'cancel' => fn () => $cli->cancel([(string) $job->id], []),
+            'run' => fn () => $cli->run([], []),
+            'verify' => fn () => $cli->verify(['mastodon'], []),
+            'backfill --apply' => fn () => $cli->backfill([], ['since' => '2000-01-01', 'network' => 'mastodon', 'apply' => '1']),
+        ];
+        $requests = count(State::$requests);
+        foreach ($calls as $name => $call) {
+            try {
+                $call();
+                self::fail($name . ' must refuse a user without the capability');
+            } catch (\WP_CLI_Error $e) {
+                self::assertStringContainsString('not allowed', $e->getMessage(), $name);
+            }
+        }
+        self::assertFalse(Settings::load()->killSwitch());
+        self::assertSame($job->state, $this->store->job($job->id)?->state);
+        self::assertCount($requests, State::$requests);
+
+        // Read-only commands still work for that user.
+        \WP_CLI::$out = [];
+        $cli->queue([], []);
+        $cli->backfill([], ['since' => '2000-01-01', 'network' => 'mastodon']);
+        self::assertNotSame([], \WP_CLI::$out);
+
+        // No --user: trusted like the shell.
+        State::$userId = 0;
+        $cli->killSwitch(['on'], []);
+        self::assertTrue(Settings::load()->killSwitch());
+        $cli->killSwitch(['off'], []);
+
+        // A named administrator: allowed.
+        State::$userId = 2;
+        State::$caps = ['manage_options' => true];
+        $cli->killSwitch(['on'], []);
+        self::assertTrue(Settings::load()->killSwitch());
+    }
+
     public function testCliCommands(): void
     {
         $this->connect(Network::MASTODON, false);

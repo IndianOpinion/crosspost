@@ -123,7 +123,7 @@ Actions: `crosspost_job_created`, `crosspost_posted`, `crosspost_failed`, `cross
 
 PHP functions: `crosspost_queue($postId, $network)`, `crosspost_preview($postId, $network)`, `crosspost_status($postId)`, `crosspost_kill_switch()`.
 
-WP-CLI: `wp crosspost status | run | preview | verify | queue | send | cancel | kill-switch | backfill | log`. `backfill` prints what it would queue unless given `--apply`.
+WP-CLI: `wp crosspost status | run | preview | verify | queue | send | cancel | kill-switch | backfill | log`. `backfill` prints what it would queue unless given `--apply`. Without `--user`, WP-CLI is trusted like the shell it runs in. With `--user`, the commands that change state (`run`, `verify`, `send`, `cancel`, `kill-switch`, `backfill --apply`) need `manage_options`, the capability the admin screens ask for, and refuse otherwise.
 
 See `examples/filters.php`.
 
