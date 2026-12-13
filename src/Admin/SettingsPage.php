@@ -55,6 +55,7 @@ final class SettingsPage
         if (!current_user_can('manage_options')) {
             wp_die(esc_html__('You are not allowed to do this.', 'crosspost'), '', ['response' => 403]);
         }
+        self::$ids = [];
         $tab = isset($_GET['tab']) ? sanitize_key(wp_unslash((string) $_GET['tab'])) : 'general';
         if ($tab !== 'general' && !Network::isValid($tab)) {
             $tab = 'general';
@@ -217,7 +218,7 @@ final class SettingsPage
         }
         self::row(__('Daily cap (posts per rolling day)', 'crosspost'), '<input type="number" min="0" max="' . esc_attr((string) Network::ceiling($network)) . '" name="' . esc_attr($name) . '[cap]" value="' . esc_attr((string) $settings->cap($network)) . '"> <span class="description">' . esc_html(sprintf(__('0 holds everything. Ceiling: %d.', 'crosspost'), Network::ceiling($network))) . '</span>');
         self::row(__('Minimum spacing (seconds)', 'crosspost'), '<input type="number" min="0" name="' . esc_attr($name) . '[spacing]" value="' . esc_attr((string) $settings->spacing($network)) . '">');
-        self::row(__('UTM parameters', 'crosspost'), self::select($name . '[utm]', ['0' => __('Off', 'crosspost'), '1' => __('On', 'crosspost')], $settings->utm($network) ? '1' : '0') . ' <input type="text" name="' . esc_attr($name) . '[utm_campaign]" value="' . esc_attr($settings->utmCampaign($network)) . '">');
+        self::row(__('UTM parameters', 'crosspost'), self::select($name . '[utm]', ['0' => __('Off', 'crosspost'), '1' => __('On', 'crosspost')], $settings->utm($network) ? '1' : '0') . ' <input type="text" aria-label="' . esc_attr__('UTM campaign name', 'crosspost') . '" name="' . esc_attr($name) . '[utm_campaign]" value="' . esc_attr($settings->utmCampaign($network)) . '">');
         if ($network === Network::MASTODON) {
             self::row(__('Visibility', 'crosspost'), self::select($name . '[visibility]', ['public' => 'public', 'unlisted' => 'unlisted', 'private' => 'private'], $settings->visibility($network)));
         }
@@ -290,9 +291,39 @@ final class SettingsPage
         echo '<button type="submit" class="button button-' . esc_attr($style) . '">' . esc_html($label) . '</button></form>';
     }
 
+    /** @var array<string, true> ids already used on this screen */
+    private static array $ids = [];
+
+    /**
+     * One form-table row. The first field in $html gets an id, and the label
+     * in the row header points at it, so assistive technology announces the
+     * field by its label. Any further field in the row must carry its own
+     * aria-label.
+     */
     private static function row(string $label, string $html): void
     {
-        echo '<tr><th scope="row">' . esc_html($label) . '</th><td>' . $html . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput -- callers escape.
+        $th = esc_html($label);
+        if (preg_match('/<(input|select|textarea)\b(?![^>]*\sid=)[^>]*\sname="([^"]+)"/', $html, $m, PREG_OFFSET_CAPTURE) === 1) {
+            $id = self::fieldId(wp_specialchars_decode($m[2][0], ENT_QUOTES));
+            $tag = $m[1][0];
+            $html = substr_replace($html, '<' . $tag . ' id="' . esc_attr($id) . '"', $m[0][1], strlen($tag) + 1);
+            $th = '<label for="' . esc_attr($id) . '">' . $th . '</label>';
+        }
+        echo '<tr><th scope="row">' . $th . '</th><td>' . $html . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput -- callers escape.
+    }
+
+    /**
+     * A unique element id for a field name such as crosspost[networks][x][cap].
+     */
+    private static function fieldId(string $name): string
+    {
+        $base = 'crosspost-' . trim((string) preg_replace('/[^a-z0-9]+/', '-', strtolower($name)), '-');
+        $id = $base;
+        for ($i = 2; isset(self::$ids[$id]); $i++) {
+            $id = $base . '-' . $i;
+        }
+        self::$ids[$id] = true;
+        return $id;
     }
 
     private static function number(string $key, string $label, int $value): void
