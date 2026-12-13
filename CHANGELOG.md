@@ -10,6 +10,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Fixed
 
+- Settings: a save with a number out of range (for example 999999999999 jobs per run), a post type that is not registered, an invalid notification email, or a list where text belongs is now refused with a message naming the field, instead of being stored under "Settings saved." or raising a PHP warning. `Settings::sanitize()` clamps the same ranges for code that writes the option directly (#18).
 - X weighted count: keycap sequences (`1️⃣`, `#️⃣`, `*️⃣`, and the form without U+FE0F) and text-default emoji followed by U+FE0F (`©️`, `®️`, `™️`, `‼️` and the like) now count 2, as on X, instead of 3 to 6. A grapheme that only starts like an emoji (an emoji followed by a combining accent or U+FE0E) is now counted code point by code point. The class docblock now names the real fixture file (#9).
 - Without the intl extension, adjacent emoji are counted one by one again. With PCRE 10.42, `\X` kept them in one cluster, so `😷👾😡` counted 1 grapheme for Bluesky and Mastodon instead of 3, and 2 for X instead of 6. The fallback now splits a cluster before a pictograph that does not follow a zero width joiner.
 

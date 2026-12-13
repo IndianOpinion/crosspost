@@ -391,6 +391,11 @@ function wp_clear_scheduled_hook(string $hook): int
 
 // Sanitising and escaping.
 
+function post_type_exists(string $type): bool
+{
+    return in_array($type, State::$postTypes, true);
+}
+
 function sanitize_key(string $key): string
 {
     return (string) preg_replace('/[^a-z0-9_\-]/', '', strtolower($key));

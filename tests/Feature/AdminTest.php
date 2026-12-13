@@ -79,6 +79,71 @@ final class AdminTest extends TestCase
         self::assertSame('hiscript', $settings->language('mastodon'));
     }
 
+    /**
+     * Issue #18: out of range numbers, an unregistered post type and an array
+     * where text belongs are refused with a field error, and nothing is saved.
+     *
+     * @return iterable<string, array{0: array<string, mixed>, 1: string}>
+     */
+    public static function badSettings(): iterable
+    {
+        yield 'huge jobs per run' => [['jobs_per_run' => '999999999999'], 'jobs_per_run'];
+        yield 'negative maximum age' => [['max_age' => '-99'], 'max_age'];
+        yield 'zero run budget' => [['run_budget' => '-1'], 'run_budget'];
+        yield 'unregistered post type' => [['post_types' => "<script>alert('x')</script>"], 'post_types'];
+        yield 'invalid email' => [['notify_email' => '<script>alert(1)</script>'], 'notify_email'];
+        yield 'array for a number' => [['max_age' => ['5']], 'max_age'];
+        yield 'array for an email' => [['notify_email' => ['x']], 'notify_email'];
+        yield 'nested array post type' => [['post_types' => [['post']]], 'post_types'];
+        yield 'huge spacing' => [['networks' => ['mastodon' => ['spacing' => '99999999']]], 'networks.mastodon.spacing'];
+        yield 'array template' => [['networks' => ['bluesky' => ['template' => ['x']]]], 'networks.bluesky.template'];
+    }
+
+    /**
+     * @param array<string, mixed> $input
+     * @dataProvider badSettings
+     */
+    public function testSavingBadSettingsIsRefusedWithAFieldError(array $input, string $field): void
+    {
+        $before = ['jobs_per_run' => 4, 'max_age' => 86400, 'post_types' => ['post'], 'notify_email' => 'ops@example.org'];
+        update_option(Settings::OPTION, $before, true);
+        $_REQUEST = $_POST = ['_wpnonce' => wp_create_nonce('crosspost_save_settings'), 'crosspost' => $input];
+        set_error_handler(static function (int $no, string $msg): bool {
+            throw new \ErrorException($msg, 0, $no);
+        });
+        try {
+            Actions::handle('crosspost_save_settings');
+        } finally {
+            restore_error_handler();
+        }
+        self::assertSame($before, get_option(Settings::OPTION));
+        self::assertArrayHasKey($field, Settings::problems($input));
+        $flash = Actions::takeFlash();
+        self::assertNotNull($flash);
+        self::assertSame('error', $flash['type']);
+        self::assertStringContainsString('Settings not saved.', $flash['message']);
+    }
+
+    public function testGoodSettingsStillSaveAndSanitizeClampsCallersThatSkipTheCheck(): void
+    {
+        $_REQUEST = $_POST = [
+            '_wpnonce' => wp_create_nonce('crosspost_save_settings'),
+            'crosspost' => ['jobs_per_run' => '20', 'max_age' => '3600', 'post_types' => 'post, page', 'notify_email' => ''],
+        ];
+        Actions::handle('crosspost_save_settings');
+        $settings = Settings::load();
+        self::assertSame(20, $settings->int('jobs_per_run'));
+        self::assertSame(3600, $settings->int('max_age'));
+        self::assertSame(['post', 'page'], $settings->postTypes());
+        self::assertSame('success', Actions::takeFlash()['type'] ?? null);
+
+        $clamped = Settings::sanitize(['jobs_per_run' => '999999999999', 'post_types' => 'nosuchtype', 'max_age' => ['5'], 'notify_email' => ['x']], ['notify_email' => 'ops@example.org']);
+        self::assertSame(20, $clamped['jobs_per_run']);
+        self::assertSame(['post'], $clamped['post_types']);
+        self::assertSame(86400, $clamped['max_age']);
+        self::assertSame('ops@example.org', $clamped['notify_email']);
+    }
+
     public function testLanguageAndVisibilityAreSent(): void
     {
         $this->connect(Network::MASTODON);

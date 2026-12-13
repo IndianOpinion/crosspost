@@ -265,9 +265,142 @@ final class Settings
     }
 
     /**
+     * Allowed range of each whole-number setting, inclusive. Values outside
+     * the range are refused on the settings screen and clamped anywhere else.
+     *
+     * @var array<string, array{0: int, 1: int}>
+     */
+    public const INT_RANGES = [
+        'max_age' => [0, 2592000],
+        'first_delay' => [0, 86400],
+        'jobs_per_run' => [1, 20],
+        'run_budget' => [1, 300],
+        'max_queue_age' => [0, 604800],
+        'stale_sending' => [60, 86400],
+        'reconcile_window' => [0, 604800],
+        'log_retention_days' => [1, 3650],
+        'job_retention_days' => [1, 3650],
+        'first_post_pause_days' => [0, 3650],
+        'min_body' => [0, 10000],
+    ];
+
+    /** Upper bound of the per-network spacing, in seconds. */
+    public const MAX_SPACING = 86400;
+
+    /**
+     * Problems with a submitted settings array, one message per field, keyed
+     * by field. An empty result means the input can be saved as it is. A
+     * field that is not submitted is not checked.
+     *
+     * @param array<string, mixed> $input
+     * @return array<string, string>
+     */
+    public static function problems(array $input): array
+    {
+        $problems = [];
+        foreach (self::INT_RANGES as $key => [$min, $max]) {
+            if (!array_key_exists($key, $input)) {
+                continue;
+            }
+            $value = $input[$key];
+            if (!is_scalar($value) || preg_match('/^\s*-?\d+\s*$/', (string) $value) !== 1) {
+                /* translators: 1: setting key */
+                $problems[$key] = sprintf(__('%1$s must be a whole number.', 'crosspost'), $key);
+                continue;
+            }
+            $int = (int) trim((string) $value);
+            if ($int < $min || $int > $max) {
+                /* translators: 1: setting key, 2: minimum, 3: maximum */
+                $problems[$key] = sprintf(__('%1$s must be between %2$d and %3$d.', 'crosspost'), $key, $min, $max);
+            }
+        }
+        if (array_key_exists('post_types', $input)) {
+            $types = self::postTypeList($input['post_types']);
+            if ($types === null) {
+                $problems['post_types'] = __('post_types must be a comma separated list of post type names.', 'crosspost');
+            } else {
+                $unknown = array_values(array_filter($types, static fn (string $t): bool => !post_type_exists($t)));
+                if ($types === []) {
+                    $problems['post_types'] = __('post_types needs at least one post type.', 'crosspost');
+                } elseif ($unknown !== []) {
+                    /* translators: 1: comma separated post type names */
+                    $problems['post_types'] = sprintf(__('These post types are not registered: %1$s.', 'crosspost'), implode(', ', $unknown));
+                }
+            }
+        }
+        if (array_key_exists('notify_email', $input)) {
+            $email = $input['notify_email'];
+            if (!is_string($email)) {
+                $problems['notify_email'] = __('notify_email must be one email address or empty.', 'crosspost');
+            } elseif (trim($email) !== '' && is_email(sanitize_email($email)) === false) {
+                $problems['notify_email'] = __('notify_email is not a valid email address.', 'crosspost');
+            }
+        }
+        $networks = $input['networks'] ?? [];
+        if (!is_array($networks)) {
+            $problems['networks'] = __('networks must be a list of per-network settings.', 'crosspost');
+            $networks = [];
+        }
+        foreach (Network::ALL as $network) {
+            $in = $networks[$network] ?? [];
+            if (!is_array($in)) {
+                /* translators: 1: network key */
+                $problems['networks.' . $network] = sprintf(__('networks.%1$s must be a list of settings.', 'crosspost'), $network);
+                continue;
+            }
+            foreach (['cap' => [0, Network::ceiling($network)], 'spacing' => [0, self::MAX_SPACING]] as $key => [$min, $max]) {
+                if (!array_key_exists($key, $in)) {
+                    continue;
+                }
+                $value = $in[$key];
+                if (!is_scalar($value) || preg_match('/^\s*-?\d+\s*$/', (string) $value) !== 1 || (int) trim((string) $value) < $min || (int) trim((string) $value) > $max) {
+                    /* translators: 1: network key, 2: setting key, 3: minimum, 4: maximum */
+                    $problems['networks.' . $network . '.' . $key] = sprintf(__('networks.%1$s.%2$s must be a whole number between %3$d and %4$d.', 'crosspost'), $network, $key, $min, $max);
+                }
+            }
+            foreach (['template', 'image_mode', 'image_failure', 'utm_campaign', 'visibility', 'language'] as $key) {
+                if (array_key_exists($key, $in) && !is_string($in[$key])) {
+                    /* translators: 1: network key, 2: setting key */
+                    $problems['networks.' . $network . '.' . $key] = sprintf(__('networks.%1$s.%2$s must be text.', 'crosspost'), $network, $key);
+                }
+            }
+        }
+        return $problems;
+    }
+
+    /**
+     * The submitted post types as a list of keys, or null when the value has
+     * the wrong shape.
+     *
+     * @return list<string>|null
+     */
+    private static function postTypeList(mixed $value): ?array
+    {
+        if (is_string($value)) {
+            $value = explode(',', $value);
+        }
+        if (!is_array($value)) {
+            return null;
+        }
+        $clean = [];
+        foreach ($value as $type) {
+            if (!is_string($type)) {
+                return null;
+            }
+            $type = sanitize_key($type);
+            if ($type !== '') {
+                $clean[] = $type;
+            }
+        }
+        return array_values(array_unique($clean));
+    }
+
+    /**
      * Clean a submitted settings array, keeping $current for anything not
      * submitted. Caps are clamped to the ceiling; "direct" visibility is
-     * refused.
+     * refused. Whole numbers are clamped to INT_RANGES, values of the wrong
+     * type are ignored, and post types that are not registered are dropped.
+     * Callers that face a person run problems() first and refuse the save.
      *
      * @param array<string, mixed> $input
      * @param array<string, mixed> $current
@@ -277,9 +410,9 @@ final class Settings
     {
         $defaults = self::defaults();
         $out = array_merge($defaults, $current);
-        foreach (['max_age', 'first_delay', 'jobs_per_run', 'run_budget', 'max_queue_age', 'stale_sending', 'reconcile_window', 'log_retention_days', 'job_retention_days', 'first_post_pause_days', 'min_body'] as $key) {
+        foreach (self::INT_RANGES as $key => [$min, $max]) {
             if (isset($input[$key]) && is_numeric($input[$key])) {
-                $out[$key] = max(0, (int) $input[$key]);
+                $out[$key] = max($min, min($max, (int) $input[$key]));
             }
         }
         $out['jobs_per_run'] = max(1, (int) $out['jobs_per_run']);
@@ -288,18 +421,16 @@ final class Settings
             $out['kill_switch'] = self::toBool($input['kill_switch'], false);
         }
         if (isset($input['post_types'])) {
-            $types = is_array($input['post_types']) ? $input['post_types'] : explode(',', (string) $input['post_types']);
-            $clean = [];
-            foreach ($types as $type) {
-                $type = sanitize_key((string) $type);
-                if ($type !== '') {
-                    $clean[] = $type;
+            $types = self::postTypeList($input['post_types']);
+            if ($types !== null) {
+                $types = array_values(array_filter($types, static fn (string $t): bool => post_type_exists($t)));
+                if ($types !== []) {
+                    $out['post_types'] = $types;
                 }
             }
-            $out['post_types'] = $clean === [] ? ['post'] : array_values(array_unique($clean));
         }
-        if (isset($input['notify_email'])) {
-            $email = sanitize_email((string) $input['notify_email']);
+        if (isset($input['notify_email']) && is_string($input['notify_email'])) {
+            $email = sanitize_email($input['notify_email']);
             $out['notify_email'] = is_email($email) ? $email : '';
         }
         $networks = is_array($out['networks'] ?? null) ? $out['networks'] : [];
@@ -331,7 +462,7 @@ final class Settings
                 $now['cap'] = max(0, min((int) $in['cap'], Network::ceiling($network)));
             }
             if (isset($in['spacing']) && is_numeric($in['spacing'])) {
-                $now['spacing'] = max(0, (int) $in['spacing']);
+                $now['spacing'] = max(0, min((int) $in['spacing'], self::MAX_SPACING));
             }
             if (array_key_exists('utm', $in)) {
                 $now['utm'] = self::toBool($in['utm'], false);
