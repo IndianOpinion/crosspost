@@ -91,6 +91,8 @@ Settings > Crosspost. Every value also has a filter (see "Hooks").
 | Log / job retention | 90 / 180 days | |
 | Notification email | empty | Admin notice only when empty. |
 
+The settings screen refuses a save, with a message naming each field, when a number is outside its range, a post type is not registered, the notification email is not an address, or a field arrives as a list instead of text. Ranges: maximum post age 0 to 30 days, first delay 0 to 1 day, jobs per run 1 to 20, run budget 1 to 300 seconds, maximum queue age and reconciliation window 0 to 7 days, stale "sending" threshold 1 minute to 1 day, spacing 0 to 1 day, retention 1 to 3650 days. Code that writes the option through `Settings::sanitize()` gets the values clamped to the same ranges.
+
 Placeholders: `{title}`, `{excerpt}`, `{url}`, `{site_name}`, `{author}`, `{category}`, `{tags}` (hashtags), `{date}`, plus any you add with `crosspost_placeholders`.
 
 Credential constants (optional): `CROSSPOST_X_CLIENT_ID`, `CROSSPOST_X_CLIENT_SECRET`, `CROSSPOST_THREADS_APP_ID`, `CROSSPOST_THREADS_APP_SECRET`, `CROSSPOST_BLUESKY_SERVICE`, `CROSSPOST_BLUESKY_IDENTIFIER`, `CROSSPOST_BLUESKY_APP_PASSWORD`, `CROSSPOST_MASTODON_INSTANCE`, `CROSSPOST_MASTODON_TOKEN`. Rotating tokens are always stored in the database, because the plugin must write the new value after a refresh.

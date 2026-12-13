@@ -38,6 +38,8 @@ final class State
     /** @var array<string, bool> */
     public static array $caps = [];
     public static int $userId = 1;
+    /** @var list<string> registered post types */
+    public static array $postTypes = ['post', 'page'];
     public static bool $nonceValid = true;
     public static string $redirect = '';
     public static int $actionsFired = 0;
@@ -61,6 +63,7 @@ final class State
         self::$timeline = [];
         self::$caps = ['manage_options' => true, 'edit_post' => true, 'publish_posts' => true, 'edit_posts' => true];
         self::$userId = 1;
+        self::$postTypes = ['post', 'page'];
         self::$nonceValid = true;
         self::$redirect = '';
         self::$actions = [];

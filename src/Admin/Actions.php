@@ -104,6 +104,12 @@ final class Actions
             }
         }
         unset($input['kill_switch']);
+        $problems = Settings::problems($input);
+        if ($problems !== []) {
+            self::flash(__('Settings not saved.', 'crosspost') . ' ' . implode(' ', $problems), 'error');
+            self::back();
+            return;
+        }
         $current = get_option(Settings::OPTION, []);
         update_option(Settings::OPTION, Settings::sanitize($input, is_array($current) ? $current : []), true);
         Plugin::app()->syncEvents();
