@@ -46,15 +46,15 @@ final class ToolsPage
             echo '<div class="notice notice-' . esc_attr($flash['type']) . '"><p>' . esc_html($flash['message']) . '</p></div>';
         }
         echo '<form method="get"><input type="hidden" name="page" value="' . esc_attr(self::SLUG) . '">';
-        echo '<select name="network"><option value="">' . esc_html__('All networks', 'crosspost') . '</option>';
+        echo '<select name="network" aria-label="' . esc_attr__('Network', 'crosspost') . '"><option value="">' . esc_html__('All networks', 'crosspost') . '</option>';
         foreach (Network::ALL as $n) {
             echo '<option value="' . esc_attr($n) . '"' . selected($n, $network, false) . '>' . esc_html(Network::label($n)) . '</option>';
         }
-        echo '</select> <select name="state"><option value="">' . esc_html__('All states', 'crosspost') . '</option>';
+        echo '</select> <select name="state" aria-label="' . esc_attr__('State', 'crosspost') . '"><option value="">' . esc_html__('All states', 'crosspost') . '</option>';
         foreach (Job::STATES as $s) {
             echo '<option value="' . esc_attr($s) . '"' . selected($s, $state, false) . '>' . esc_html($s) . '</option>';
         }
-        echo '</select> <input type="number" name="post" placeholder="' . esc_attr__('Post id', 'crosspost') . '" value="' . esc_attr($postId > 0 ? (string) $postId : '') . '"> ';
+        echo '</select> <input type="number" name="post" aria-label="' . esc_attr__('Post id', 'crosspost') . '" placeholder="' . esc_attr__('Post id', 'crosspost') . '" value="' . esc_attr($postId > 0 ? (string) $postId : '') . '"> ';
         submit_button(__('Filter', 'crosspost'), 'secondary', '', false);
         echo '</form>';
 

@@ -391,6 +391,11 @@ function wp_clear_scheduled_hook(string $hook): int
 
 // Sanitising and escaping.
 
+function submit_button(string $text = '', string $type = 'primary', string $name = 'submit', bool $wrap = true): void
+{
+    echo '<input type="submit" class="button button-' . esc_attr($type) . '" value="' . esc_attr($text) . '">';
+}
+
 function sanitize_key(string $key): string
 {
     return (string) preg_replace('/[^a-z0-9_\-]/', '', strtolower($key));
